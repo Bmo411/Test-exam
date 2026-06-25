@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador de Examen de Admision</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Licenciatura en Administracion de Empresas Gastronomicas</p>
+        <h1>Simulador de examen de admision</h1>
+      </div>
+      <div class="topbar-badge" aria-label="Banco de preguntas">
+        <span>100</span>
+        <small>preguntas</small>
+      </div>
+    </header>
+
+    <main>
+      <section id="startScreen" class="screen is-active" aria-labelledby="startTitle">
+        <div class="intro-grid">
+          <div class="intro-panel">
+            <p class="eyebrow">Preparacion universitaria</p>
+            <h2 id="startTitle">Practica con problemas de matematicas, logica y negocios gastronomicos.</h2>
+            <p class="lede">
+              El simulacro selecciona 30 preguntas aleatorias de un banco de 100 reactivos.
+              Al finalizar veras tu calificacion, explicaciones detalladas, estadisticas por categoria e historial de intentos.
+            </p>
+
+            <form id="startForm" class="start-form">
+              <label for="studentName">Nombre del estudiante</label>
+              <input id="studentName" name="studentName" type="text" placeholder="Ej. Andrea Lopez" autocomplete="name" required>
+
+              <fieldset class="mode-switch">
+                <legend>Modo de simulacion</legend>
+                <label class="mode-option">
+                  <input type="radio" name="examMode" value="exam" checked>
+                  <span>
+                    <strong>Examen cronometrado</strong>
+                    <small>30 preguntas, 60 minutos.</small>
+                  </span>
+                </label>
+                <label class="mode-option">
+                  <input type="radio" name="examMode" value="practice">
+                  <span>
+                    <strong>Practica libre</strong>
+                    <small>Sin limite de tiempo.</small>
+                  </span>
+                </label>
+              </fieldset>
+
+              <button class="primary-button" type="submit">Iniciar examen</button>
+            </form>
+          </div>
+
+          <aside class="summary-panel" aria-label="Resumen de resultados guardados">
+            <div class="panel-heading">
+              <h2>Historial personal</h2>
+              <button id="clearHistoryBtn" class="ghost-button" type="button">Limpiar</button>
+            </div>
+            <div id="historyPreview" class="history-list empty-state"></div>
+
+            <div class="ranking-block">
+              <h3>Mejores resultados</h3>
+              <ol id="rankingPreview" class="ranking-list"></ol>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="examScreen" class="screen" aria-labelledby="examTitle">
+        <div class="exam-toolbar">
+          <div>
+            <p id="examModeLabel" class="eyebrow">Modo examen</p>
+            <h2 id="examTitle">Pregunta <span id="currentQuestionNumber">1</span> de <span id="totalQuestions">30</span></h2>
+          </div>
+          <div id="timer" class="timer" aria-live="polite">60:00</div>
+        </div>
+
+        <div class="progress-shell" aria-label="Progreso del examen">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
+
+        <div class="exam-grid">
+          <article class="question-panel">
+            <div class="question-meta">
+              <span id="questionCategory" class="category-pill">Categoria</span>
+              <span id="answeredCount">0 respondidas</span>
+            </div>
+            <h3 id="questionText"></h3>
+            <div id="optionsList" class="options-list"></div>
+            <div class="question-help">
+              <button id="revealAnswerBtn" class="ghost-button" type="button">Ver respuesta y procedimiento</button>
+              <div id="answerExplanation" class="answer-explanation" hidden></div>
+            </div>
+          </article>
+
+          <aside class="navigator-panel" aria-label="Navegacion de preguntas">
+            <h3>Preguntas</h3>
+            <div id="questionNavigator" class="question-navigator"></div>
+          </aside>
+        </div>
+
+        <div class="exam-actions">
+          <button id="prevBtn" class="secondary-button" type="button">Anterior</button>
+          <button id="nextBtn" class="secondary-button" type="button">Siguiente</button>
+          <button id="finishBtn" class="primary-button" type="button">Finalizar intento</button>
+        </div>
+      </section>
+
+      <section id="resultsScreen" class="screen" aria-labelledby="resultsTitle">
+        <div class="results-header">
+          <div>
+            <p class="eyebrow">Resultados del intento</p>
+            <h2 id="resultsTitle">Calificacion final</h2>
+          </div>
+          <button id="newAttemptBtn" class="primary-button" type="button">Nuevo intento</button>
+        </div>
+
+        <div class="score-grid">
+          <div class="score-card main-score">
+            <span id="scoreValue">0</span>
+            <small>puntos sobre 100</small>
+          </div>
+          <div class="score-card">
+            <span id="correctValue">0/30</span>
+            <small>respuestas correctas</small>
+          </div>
+          <div class="score-card">
+            <span id="percentValue">0%</span>
+            <small>porcentaje de aciertos</small>
+          </div>
+          <div class="score-card">
+            <span id="timeUsedValue">00:00</span>
+            <small>tiempo utilizado</small>
+          </div>
+        </div>
+
+        <div class="analysis-grid">
+          <section class="chart-panel" aria-labelledby="chartTitle">
+            <h3 id="chartTitle">Desempeno por categoria</h3>
+            <canvas id="categoryChart" height="260"></canvas>
+            <div id="chartFallback" class="fallback-bars"></div>
+          </section>
+
+          <aside class="opportunity-panel" aria-labelledby="opportunityTitle">
+            <h3 id="opportunityTitle">Areas de oportunidad</h3>
+            <div id="opportunityList" class="opportunity-list"></div>
+          </aside>
+        </div>
+
+        <section class="review-panel" aria-labelledby="reviewTitle">
+          <div class="panel-heading">
+            <h3 id="reviewTitle">Revision de respuestas</h3>
+            <div class="review-filters" role="group" aria-label="Filtro de revision">
+              <button class="filter-button is-active" type="button" data-filter="all">Todas</button>
+              <button class="filter-button" type="button" data-filter="incorrect">Incorrectas</button>
+            </div>
+          </div>
+          <div id="reviewList" class="review-list"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
