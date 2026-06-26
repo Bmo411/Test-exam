@@ -5,10 +5,13 @@ Aplicacion web para simular un examen de admision universitario enfocado en mate
 ## Caracteristicas
 
 - Pantalla de inicio con nombre del estudiante.
+- Perfil original para Administracion de Empresas Gastronomicas.
+- Perfil V2 para Ingenieria UP sin calculo, con mayor dificultad.
 - Modo examen cronometrado de 60 minutos.
+- Modo V2 cronometrado de 90 minutos.
 - Modo practica sin limite de tiempo.
-- Banco generado de 100 preguntas divididas en 12 categorias.
-- Seleccion aleatoria de 30 preguntas por intento.
+- Banco gastronomico de 100 preguntas y banco de ingenieria de 120 preguntas.
+- Seleccion aleatoria de 30 preguntas en el perfil gastronomico y 40 en Ingenieria UP V2.
 - Navegacion hacia preguntas anteriores y siguientes.
 - Boton por pregunta para ver la respuesta correcta y el procedimiento.
 - Calificacion automatica sobre 100 puntos.

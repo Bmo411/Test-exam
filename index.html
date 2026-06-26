@@ -17,7 +17,7 @@
         <h1>Simulador de examen de admision</h1>
       </div>
       <div class="topbar-badge" aria-label="Banco de preguntas">
-        <span>100</span>
+        <span id="bankSizeValue">100</span>
         <small>preguntas</small>
       </div>
     </header>
@@ -29,13 +29,31 @@
             <p class="eyebrow">Preparacion universitaria</p>
             <h2 id="startTitle">Practica con problemas de matematicas, logica y negocios gastronomicos.</h2>
             <p class="lede">
-              El simulacro selecciona 30 preguntas aleatorias de un banco de 100 reactivos.
+              El simulacro selecciona <span id="introQuestionCount">30</span> preguntas aleatorias de un banco de <span id="introBankSize">100</span> reactivos.
               Al finalizar veras tu calificacion, explicaciones detalladas, estadisticas por categoria e historial de intentos.
             </p>
 
             <form id="startForm" class="start-form">
               <label for="studentName">Nombre del estudiante</label>
               <input id="studentName" name="studentName" type="text" placeholder="Ej. Andrea Lopez" autocomplete="name" required>
+
+              <fieldset class="profile-switch">
+                <legend>Perfil del simulador</legend>
+                <label class="profile-option">
+                  <input type="radio" name="examProfile" value="gastronomy" checked>
+                  <span>
+                    <strong>Administracion gastronomica</strong>
+                    <small>Matematicas, logica y negocios.</small>
+                  </span>
+                </label>
+                <label class="profile-option">
+                  <input type="radio" name="examProfile" value="engineering">
+                  <span>
+                    <strong>Ingenieria UP V2</strong>
+                    <small>Mas dificil, sin calculo.</small>
+                  </span>
+                </label>
+              </fieldset>
 
               <fieldset class="mode-switch">
                 <legend>Modo de simulacion</legend>

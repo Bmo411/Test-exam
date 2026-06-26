@@ -155,7 +155,8 @@ button {
 }
 
 .start-form > label,
-.mode-switch legend {
+.mode-switch legend,
+.profile-switch legend {
   color: var(--gray-800);
   font-weight: 800;
 }
@@ -178,7 +179,8 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-.mode-switch {
+.mode-switch,
+.profile-switch {
   display: grid;
   gap: 10px;
   margin: 0;
@@ -186,7 +188,8 @@ button:focus-visible {
   border: 0;
 }
 
-.mode-option {
+.mode-option,
+.profile-option {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 12px;
@@ -197,19 +200,22 @@ button:focus-visible {
   background: #f9fbfe;
 }
 
-.mode-option input {
+.mode-option input,
+.profile-option input {
   width: 18px;
   height: 18px;
   margin-top: 3px;
   accent-color: var(--blue-700);
 }
 
-.mode-option span {
+.mode-option span,
+.profile-option span {
   display: grid;
   gap: 2px;
 }
 
-.mode-option small {
+.mode-option small,
+.profile-option small {
   color: var(--gray-600);
 }
 

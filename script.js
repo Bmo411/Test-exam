@@ -2,8 +2,9 @@ const TOTAL_EXAM_QUESTIONS = 30;
 const QUESTION_BANK_SIZE = 100;
 const EXAM_SECONDS = 60 * 60;
 const HISTORY_KEY = "gastronomy-admission-exam-history-v1";
+const DEFAULT_PROFILE_KEY = "gastronomy";
 
-const CATEGORIES = [
+const GASTRONOMY_CATEGORIES = [
   "Aritmetica",
   "Algebra basica",
   "Sistemas de ecuaciones",
@@ -18,6 +19,40 @@ const CATEGORIES = [
   "Negocios y gastronomia"
 ];
 
+const ENGINEERING_CATEGORIES = [
+  "Algebra avanzada",
+  "Sistemas de ecuaciones",
+  "Funciones y graficas",
+  "Geometria analitica",
+  "Trigonometria",
+  "Geometria plana y espacial",
+  "Probabilidad y estadistica",
+  "Fisica basica",
+  "Razonamiento logico-matematico",
+  "Problemas tipo ingenieria"
+];
+
+const EXAM_PROFILES = {
+  gastronomy: {
+    label: "Administracion gastronomica",
+    shortLabel: "Gastronomia",
+    bankSize: QUESTION_BANK_SIZE,
+    questionCount: TOTAL_EXAM_QUESTIONS,
+    durationSeconds: EXAM_SECONDS,
+    categories: GASTRONOMY_CATEGORIES
+  },
+  engineering: {
+    label: "Ingenieria UP V2",
+    shortLabel: "Ingenieria UP V2",
+    bankSize: 120,
+    questionCount: 40,
+    durationSeconds: 90 * 60,
+    categories: ENGINEERING_CATEGORIES
+  }
+};
+
+const CATEGORIES = GASTRONOMY_CATEGORIES;
+
 const state = {
   bank: [],
   questions: [],
@@ -25,6 +60,7 @@ const state = {
   revealed: [],
   currentIndex: 0,
   studentName: "",
+  profileKey: DEFAULT_PROFILE_KEY,
   mode: "exam",
   startTime: null,
   timerId: null,
@@ -48,6 +84,10 @@ function cacheDom() {
   dom.resultsScreen = document.querySelector("#resultsScreen");
   dom.startForm = document.querySelector("#startForm");
   dom.studentName = document.querySelector("#studentName");
+  dom.profileInputs = document.querySelectorAll("input[name='examProfile']");
+  dom.bankSizeValue = document.querySelector("#bankSizeValue");
+  dom.introQuestionCount = document.querySelector("#introQuestionCount");
+  dom.introBankSize = document.querySelector("#introBankSize");
   dom.clearHistoryBtn = document.querySelector("#clearHistoryBtn");
   dom.historyPreview = document.querySelector("#historyPreview");
   dom.rankingPreview = document.querySelector("#rankingPreview");
@@ -80,6 +120,9 @@ function cacheDom() {
 
 function bindEvents() {
   dom.startForm.addEventListener("submit", handleStart);
+  dom.profileInputs.forEach((input) => {
+    input.addEventListener("change", () => updateProfileCopy(input.value));
+  });
   dom.prevBtn.addEventListener("click", () => goToQuestion(state.currentIndex - 1));
   dom.nextBtn.addEventListener("click", () => goToQuestion(state.currentIndex + 1));
   dom.revealAnswerBtn.addEventListener("click", revealCurrentAnswer);
@@ -94,6 +137,8 @@ function bindEvents() {
       renderReview(button.dataset.filter);
     });
   });
+
+  updateProfileCopy(DEFAULT_PROFILE_KEY);
 }
 
 function handleStart(event) {
@@ -106,10 +151,14 @@ function handleStart(event) {
   }
 
   const modeInput = document.querySelector("input[name='examMode']:checked");
+  const profileInput = document.querySelector("input[name='examProfile']:checked");
+  state.profileKey = profileInput ? profileInput.value : DEFAULT_PROFILE_KEY;
+  const profile = getCurrentProfile();
+
   state.studentName = name;
   state.mode = modeInput ? modeInput.value : "exam";
-  state.bank = createQuestionBank();
-  state.questions = selectRandomQuestions(state.bank, TOTAL_EXAM_QUESTIONS);
+  state.bank = createQuestionBank(state.profileKey);
+  state.questions = selectRandomQuestions(state.bank, profile.questionCount);
   state.answers = Array(state.questions.length).fill(null);
   state.revealed = Array(state.questions.length).fill(false);
   state.currentIndex = 0;
@@ -129,6 +178,7 @@ function startTimer() {
 
 function updateTimer() {
   const elapsed = getElapsedSeconds();
+  const examSeconds = getCurrentProfile().durationSeconds;
   dom.timer.classList.remove("is-warning", "is-danger");
 
   if (state.mode === "practice") {
@@ -136,7 +186,7 @@ function updateTimer() {
     return;
   }
 
-  const remaining = Math.max(EXAM_SECONDS - elapsed, 0);
+  const remaining = Math.max(examSeconds - elapsed, 0);
   dom.timer.textContent = formatTime(remaining);
 
   if (remaining <= 300) dom.timer.classList.add("is-danger");
@@ -152,12 +202,25 @@ function getElapsedSeconds() {
   return Math.floor((Date.now() - state.startTime) / 1000);
 }
 
+function getCurrentProfile() {
+  return EXAM_PROFILES[state.profileKey] || EXAM_PROFILES[DEFAULT_PROFILE_KEY];
+}
+
+function updateProfileCopy(profileKey) {
+  const profile = EXAM_PROFILES[profileKey] || EXAM_PROFILES[DEFAULT_PROFILE_KEY];
+  state.profileKey = profileKey;
+  dom.bankSizeValue.textContent = String(profile.bankSize);
+  dom.introQuestionCount.textContent = String(profile.questionCount);
+  dom.introBankSize.textContent = String(profile.bankSize);
+}
+
 function renderQuestion() {
   const question = state.questions[state.currentIndex];
+  const profile = getCurrentProfile();
   const answered = state.answers.filter((answer) => answer !== null).length;
   const progress = ((state.currentIndex + 1) / state.questions.length) * 100;
 
-  dom.examModeLabel.textContent = state.mode === "exam" ? "Modo examen cronometrado" : "Modo practica libre";
+  dom.examModeLabel.textContent = `${profile.shortLabel} · ${state.mode === "exam" ? "Modo examen cronometrado" : "Modo practica libre"}`;
   dom.currentQuestionNumber.textContent = String(state.currentIndex + 1);
   dom.totalQuestions.textContent = String(state.questions.length);
   dom.progressBar.style.width = `${progress}%`;
@@ -293,7 +356,7 @@ function finishAttempt(autoFinish) {
 }
 
 function calculateResult(autoFinish) {
-  const elapsed = state.mode === "exam" ? Math.min(getElapsedSeconds(), EXAM_SECONDS) : getElapsedSeconds();
+  const elapsed = state.mode === "exam" ? Math.min(getElapsedSeconds(), getCurrentProfile().durationSeconds) : getElapsedSeconds();
   const details = state.questions.map((question, index) => {
     const selectedIndex = state.answers[index];
     const isCorrect = selectedIndex === question.correctIndex;
@@ -594,9 +657,47 @@ function showScreen(screen) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-// Banco de preguntas: distribuye 100 reactivos entre todas las categorias disponibles.
-function createQuestionBank() {
-  const factoriesByCategory = {
+// Banco de preguntas: distribuye los reactivos segun el perfil seleccionado.
+function createQuestionBank(profileKey = state.profileKey) {
+  const profile = EXAM_PROFILES[profileKey] || EXAM_PROFILES[DEFAULT_PROFILE_KEY];
+  const factoriesByCategory = getFactoriesByProfile(profileKey);
+
+  const bank = [];
+  const baseQuestionsPerCategory = Math.floor(profile.bankSize / profile.categories.length);
+  const extraQuestions = profile.bankSize % profile.categories.length;
+
+  profile.categories.forEach((category, categoryIndex) => {
+    const factories = factoriesByCategory[category];
+    const questionsForCategory = baseQuestionsPerCategory + (categoryIndex < extraQuestions ? 1 : 0);
+
+    for (let index = 0; index < questionsForCategory; index += 1) {
+      const question = factories[index % factories.length]();
+      question.id = `${profileKey}-${category}-${index + 1}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      question.category = category;
+      bank.push(question);
+    }
+  });
+
+  return shuffle(bank);
+}
+
+function getFactoriesByProfile(profileKey) {
+  if (profileKey === "engineering") {
+    return {
+      "Algebra avanzada": [engQuadraticRoots, engInequality, engExponents, engRadicals, engPolynomialValue],
+      "Sistemas de ecuaciones": [systemsTickets, systemsIngredients, systemsTwoProducts, systemsCosts, systemsAge],
+      "Funciones y graficas": [engLinearZero, engFunctionComposition, engQuadraticVertex, engFunctionTable, engRateGraph],
+      "Geometria analitica": [analyticSlope, analyticDistance, analyticMidpoint, analyticLineEquation, engCircleEquation],
+      "Trigonometria": [engRightTriangle, engCosineValue, engAngleElevation, engTrigIdentity, engVectorMagnitude],
+      "Geometria plana y espacial": [engTriangleArea, engSimilarTriangles, engCircleArea, engCylinderVolume, engPolygonInterior],
+      "Probabilidad y estadistica": [engCombinations, engWeightedProbability, engExpectedValue, engMedianData, engCorrelation],
+      "Fisica basica": [engUniformMotion, engOhmLaw, engDensity, engForce, engKineticEnergy],
+      "Razonamiento logico-matematico": [logicArithmeticSequence, logicGeometricSequence, engLogicOrder, engTruthConditional, engGridPattern],
+      "Problemas tipo ingenieria": [engUnitConversion, engScaleDrawing, engFlowRate, engTolerance, engResistorSeries]
+    };
+  }
+
+  return {
     "Aritmetica": [arithmeticRevenue, arithmeticOperations, arithmeticInventory, arithmeticTickets, arithmeticPackages],
     "Algebra basica": [algebraLinear, algebraFraction, algebraBudget, algebraEvaluate, algebraPerimeter],
     "Sistemas de ecuaciones": [systemsTickets, systemsIngredients, systemsTwoProducts, systemsCosts, systemsAge],
@@ -610,24 +711,6 @@ function createQuestionBank() {
     "Razonamiento logico": [logicArithmeticSequence, logicGeometricSequence, logicSyllogism, logicConditional, logicOrder],
     "Negocios y gastronomia": [businessFoodCost, businessProfit, businessBreakEven, businessInventory, businessAverageTicket]
   };
-
-  const bank = [];
-  const baseQuestionsPerCategory = Math.floor(QUESTION_BANK_SIZE / CATEGORIES.length);
-  const extraQuestions = QUESTION_BANK_SIZE % CATEGORIES.length;
-
-  CATEGORIES.forEach((category, categoryIndex) => {
-    const factories = factoriesByCategory[category];
-    const questionsForCategory = baseQuestionsPerCategory + (categoryIndex < extraQuestions ? 1 : 0);
-
-    for (let index = 0; index < questionsForCategory; index += 1) {
-      const question = factories[index % factories.length]();
-      question.id = `${category}-${index + 1}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      question.category = category;
-      bank.push(question);
-    }
-  });
-
-  return shuffle(bank);
 }
 
 function question(prompt, correctAnswer, distractors, explanation) {
@@ -1012,6 +1095,521 @@ function analyticIntercept() {
     `(0, ${b})`,
     [`(${b}, 0)`, `(0, ${m})`, `(1, ${m + b})`],
     `La interseccion con el eje y ocurre cuando x = 0. Al sustituir: y = ${m}(0) + ${b} = ${b}, por eso el punto es (0, ${b}).`
+  );
+}
+
+function engQuadraticRoots() {
+  const r1 = rand(-6, -1);
+  const r2 = rand(2, 8);
+  const b = -(r1 + r2);
+  const c = r1 * r2;
+
+  return question(
+    `Resuelve la ecuacion x^2 ${formatSigned(b)}x ${formatSigned(c)} = 0.`,
+    `x = ${r1} y x = ${r2}`,
+    [`x = ${-r1} y x = ${-r2}`, `x = ${r1 + 1} y x = ${r2}`, `x = ${r1} y x = ${r2 + 1}`],
+    `Se buscan dos numeros que multiplicados den ${c} y sumados den ${-b}. Esos numeros son ${r1} y ${r2}; por tanto la factorizacion es (x ${formatSigned(-r1)})(x ${formatSigned(-r2)}) = 0.`
+  );
+}
+
+function engInequality() {
+  const a = rand(2, 8);
+  const boundary = rand(3, 14);
+  const b = rand(-12, 12);
+  const c = a * boundary + b;
+
+  return question(
+    `Resuelve la desigualdad ${a}x ${formatSigned(b)} < ${c}.`,
+    `x < ${boundary}`,
+    [`x > ${boundary}`, `x < ${boundary + 2}`, `x > ${Math.max(1, boundary - 2)}`],
+    `Se resta ${b} a ambos lados: ${a}x < ${c - b}. Despues se divide entre ${a}, que es positivo, asi que el signo no cambia: x < ${boundary}.`
+  );
+}
+
+function engExponents() {
+  const base = rand(2, 6);
+  const a = rand(4, 8);
+  const b = rand(2, 6);
+  const c = rand(1, 4);
+  const exponent = a + b - c;
+
+  return question(
+    `Simplifica la expresion (${base}^${a} * ${base}^${b}) / ${base}^${c}.`,
+    `${base}^${exponent}`,
+    [`${base}^${a + b + c}`, `${base}^${a - b + c}`, `${base}^${Math.max(1, exponent - 2)}`],
+    `Al multiplicar potencias de la misma base se suman exponentes y al dividir se restan: ${a} + ${b} - ${c} = ${exponent}.`
+  );
+}
+
+function engRadicals() {
+  const outside = rand(2, 8);
+  const inside = randomFrom([2, 3, 5, 6, 7, 10]);
+  const value = outside ** 2 * inside;
+
+  return question(
+    `Simplifica raiz(${value}).`,
+    `${outside} raiz(${inside})`,
+    [`${outside * inside} raiz(${inside})`, `raiz(${outside * inside})`, `${outside} raiz(${outside * inside})`],
+    `Se separa el cuadrado perfecto: raiz(${value}) = raiz(${outside ** 2} * ${inside}) = ${outside} raiz(${inside}).`
+  );
+}
+
+function engPolynomialValue() {
+  const x = rand(-3, 5);
+  const a = rand(2, 5);
+  const b = rand(-6, 6);
+  const c = rand(-10, 10);
+  const value = a * x ** 2 + b * x + c;
+
+  return question(
+    `Si P(x) = ${a}x^2 ${formatSigned(b)}x ${formatSigned(c)}, ¿cuanto vale P(${x})?`,
+    String(value),
+    [String(value + a), String(value - b), String(a * x + b + c)],
+    `Se sustituye x = ${x}: P(${x}) = ${a}(${x})^2 ${formatSigned(b)}(${x}) ${formatSigned(c)} = ${value}.`
+  );
+}
+
+function engLinearZero() {
+  const m = rand(2, 7);
+  const zero = rand(-6, 6) || 4;
+  const b = -m * zero;
+
+  return question(
+    `La funcion f(x) = ${m}x ${formatSigned(b)} corta al eje x cuando f(x) = 0. ¿Cual es ese valor de x?`,
+    `x = ${zero}`,
+    [`x = ${-zero}`, `x = ${zero + 2}`, `x = ${Math.max(-8, zero - 2)}`],
+    `Para encontrar el corte con el eje x se iguala a cero: ${m}x ${formatSigned(b)} = 0. Entonces ${m}x = ${-b} y x = ${zero}.`
+  );
+}
+
+function engFunctionComposition() {
+  const a = rand(2, 5);
+  const b = rand(-6, 6);
+  const c = rand(2, 5);
+  const d = rand(-5, 5);
+  const x = rand(2, 8);
+  const gx = c * x + d;
+  const result = a * gx + b;
+
+  return question(
+    `Sean f(x) = ${a}x ${formatSigned(b)} y g(x) = ${c}x ${formatSigned(d)}. ¿Cuanto vale f(g(${x}))?`,
+    String(result),
+    [String(gx), String(result + a), String(result - c)],
+    `Primero se calcula g(${x}) = ${c}(${x}) ${formatSigned(d)} = ${gx}. Luego f(${gx}) = ${a}(${gx}) ${formatSigned(b)} = ${result}.`
+  );
+}
+
+function engQuadraticVertex() {
+  const h = rand(-5, 5);
+  const k = rand(-6, 8);
+
+  return question(
+    `La parabola y = (x ${formatSigned(-h)})^2 ${formatSigned(k)} esta en forma de vertice. ¿Cual es su vertice?`,
+    `(${h}, ${k})`,
+    [`(${-h}, ${k})`, `(${h}, ${-k})`, `(${k}, ${h})`],
+    `La forma y = (x - h)^2 + k tiene vertice (h, k). Aqui h = ${h} y k = ${k}.`
+  );
+}
+
+function engFunctionTable() {
+  const m = rand(2, 6);
+  const b = rand(-8, 8);
+  const x = rand(4, 12);
+  const result = m * x + b;
+
+  return question(
+    `Una tabla sigue la regla y = ${m}x ${formatSigned(b)}. Si x = ${x}, ¿que valor corresponde a y?`,
+    String(result),
+    [String(result + m), String(x + b), String(result - b)],
+    `Se sustituye x = ${x} en la regla: y = ${m}(${x}) ${formatSigned(b)} = ${result}.`
+  );
+}
+
+function engRateGraph() {
+  const initial = rand(10, 40);
+  const rate = rand(4, 12);
+  const hours = rand(3, 9);
+  const value = initial + rate * hours;
+
+  return question(
+    `Una grafica lineal de temperatura inicia en ${initial} grados y aumenta ${rate} grados por hora. ¿Que valor marca despues de ${hours} horas?`,
+    `${value} grados`,
+    [`${rate * hours} grados`, `${initial + hours} grados`, `${value + rate} grados`],
+    `La recta se modela como valor = inicial + tasa x tiempo. Entonces ${initial} + ${rate}(${hours}) = ${value} grados.`
+  );
+}
+
+function engCircleEquation() {
+  const h = rand(-5, 5);
+  const k = rand(-5, 5);
+  const r = rand(2, 8);
+
+  return question(
+    `¿Cual es la ecuacion de una circunferencia con centro (${h}, ${k}) y radio ${r}?`,
+    `${circleTerm("x", h)}^2 + ${circleTerm("y", k)}^2 = ${r ** 2}`,
+    [
+      `${circleTerm("x", -h)}^2 + ${circleTerm("y", -k)}^2 = ${r ** 2}`,
+      `${circleTerm("x", h)}^2 + ${circleTerm("y", k)}^2 = ${r}`,
+      `${circleTerm("x", r)}^2 + ${circleTerm("y", k)}^2 = ${h ** 2 + k ** 2}`
+    ],
+    `La forma estandar es (x - h)^2 + (y - k)^2 = r^2. Con centro (${h}, ${k}) y radio ${r}, queda ${circleTerm("x", h)}^2 + ${circleTerm("y", k)}^2 = ${r ** 2}.`
+  );
+}
+
+function engRightTriangle() {
+  const scale = rand(2, 6);
+  const opposite = 3 * scale;
+  const adjacent = 4 * scale;
+  const hypotenuse = 5 * scale;
+
+  return question(
+    `En un triangulo rectangulo, para un angulo theta el cateto opuesto mide ${opposite} y la hipotenusa ${hypotenuse}. ¿Cuanto vale sen(theta)?`,
+    fractionText(opposite, hypotenuse),
+    [fractionText(adjacent, hypotenuse), fractionText(opposite, adjacent), fractionText(hypotenuse, opposite)],
+    `El seno es cateto opuesto entre hipotenusa: sen(theta) = ${opposite}/${hypotenuse} = ${fractionText(opposite, hypotenuse)}.`
+  );
+}
+
+function engCosineValue() {
+  const scale = rand(2, 5);
+  const adjacent = 5 * scale;
+  const opposite = 12 * scale;
+  const hypotenuse = 13 * scale;
+
+  return question(
+    `En un triangulo rectangulo, el cateto adyacente a theta mide ${adjacent} y la hipotenusa ${hypotenuse}. ¿Cuanto vale cos(theta)?`,
+    fractionText(adjacent, hypotenuse),
+    [fractionText(opposite, hypotenuse), fractionText(adjacent, opposite), fractionText(hypotenuse, adjacent)],
+    `El coseno es cateto adyacente entre hipotenusa: cos(theta) = ${adjacent}/${hypotenuse} = ${fractionText(adjacent, hypotenuse)}.`
+  );
+}
+
+function engAngleElevation() {
+  const distance = randomFrom([12, 16, 20, 24]);
+  const numerator = 3;
+  const denominator = 4;
+  const height = distance * numerator / denominator;
+
+  return question(
+    `Un sensor esta a ${distance} m de una torre. Si tan(theta) = ${numerator}/${denominator}, ¿cual es la altura de la torre?`,
+    `${height} m`,
+    [`${distance + height} m`, `${distance * denominator / numerator} m`, `${height + 3} m`],
+    `La tangente es altura / distancia. Entonces ${numerator}/${denominator} = altura/${distance}; altura = ${distance} x ${numerator}/${denominator} = ${height} m.`
+  );
+}
+
+function engTrigIdentity() {
+  const sinN = randomFrom([3, 5, 7]);
+  const hypotenuse = randomFrom([5, 13, 25]);
+  const validPairs = { 3: 5, 5: 13, 7: 25 };
+  const hyp = validPairs[sinN];
+  const cosN = Math.sqrt(hyp ** 2 - sinN ** 2);
+
+  return question(
+    `Si sen(theta) = ${sinN}/${hyp} y theta es agudo, ¿cuanto vale cos(theta)?`,
+    fractionText(cosN, hyp),
+    [fractionText(sinN, hyp), fractionText(hyp, cosN), fractionText(cosN, sinN)],
+    `Para un angulo agudo se usa sen^2(theta) + cos^2(theta) = 1. Con el triangulo asociado, el cateto faltante es raiz(${hyp}^2 - ${sinN}^2) = ${cosN}; por eso cos(theta) = ${fractionText(cosN, hyp)}.`
+  );
+}
+
+function engVectorMagnitude() {
+  const scale = rand(2, 7);
+  const east = 3 * scale;
+  const north = 4 * scale;
+  const magnitude = 5 * scale;
+
+  return question(
+    `Un robot se desplaza ${east} m al este y ${north} m al norte. ¿Cual es la magnitud del desplazamiento resultante?`,
+    `${magnitude} m`,
+    [`${east + north} m`, `${Math.abs(north - east)} m`, `${magnitude + scale} m`],
+    `El desplazamiento forma un triangulo rectangulo. Por Pitagoras: d = raiz(${east}^2 + ${north}^2) = ${magnitude} m.`
+  );
+}
+
+function engTriangleArea() {
+  const base = rand(8, 24);
+  const height = rand(6, 18);
+  const area = base * height / 2;
+
+  return question(
+    `Un soporte triangular tiene base ${base} cm y altura ${height} cm. ¿Cual es su area?`,
+    `${area} cm2`,
+    [`${base * height} cm2`, `${base + height} cm2`, `${area + base} cm2`],
+    `El area de un triangulo es base x altura / 2. Entonces ${base} x ${height} / 2 = ${area} cm2.`
+  );
+}
+
+function engSimilarTriangles() {
+  const small = rand(3, 8);
+  const big = small * rand(2, 5);
+  const smallSide = rand(5, 12);
+  const bigSide = smallSide * big / small;
+
+  return question(
+    `Dos triangulos son semejantes. Sus alturas son ${small} cm y ${big} cm. Si un lado del triangulo pequeno mide ${smallSide} cm, ¿cuanto mide el lado correspondiente en el grande?`,
+    `${bigSide} cm`,
+    [`${smallSide + big} cm`, `${smallSide * small / big} cm`, `${bigSide + small} cm`],
+    `La razon de semejanza es ${big}/${small} = ${big / small}. El lado correspondiente mide ${smallSide} x ${big / small} = ${bigSide} cm.`
+  );
+}
+
+function engCircleArea() {
+  const r = rand(3, 12);
+
+  return question(
+    `¿Cual es el area de un circulo de radio ${r} cm?`,
+    `${r ** 2} pi cm2`,
+    [`${2 * r} pi cm2`, `${r} pi cm2`, `${2 * r ** 2} pi cm2`],
+    `El area de un circulo es A = pi r^2. Al sustituir r = ${r}, A = ${r ** 2} pi cm2.`
+  );
+}
+
+function engCylinderVolume() {
+  const r = rand(2, 7);
+  const h = rand(5, 14);
+  const volume = r ** 2 * h;
+
+  return question(
+    `Un cilindro tiene radio ${r} cm y altura ${h} cm. ¿Cual es su volumen?`,
+    `${volume} pi cm3`,
+    [`${2 * r * h} pi cm3`, `${r * h} pi cm3`, `${volume + r} pi cm3`],
+    `El volumen del cilindro es V = pi r^2 h. Entonces V = pi(${r})^2(${h}) = ${volume} pi cm3.`
+  );
+}
+
+function engPolygonInterior() {
+  const sides = rand(5, 10);
+  const sum = (sides - 2) * 180;
+
+  return question(
+    `¿Cual es la suma de los angulos interiores de un poligono de ${sides} lados?`,
+    `${sum} grados`,
+    [`${sides * 180} grados`, `${sum - 180} grados`, `${sum + 180} grados`],
+    `La suma de angulos interiores es (n - 2) x 180. Con n = ${sides}: (${sides} - 2) x 180 = ${sum} grados.`
+  );
+}
+
+function engCombinations() {
+  const points = rand(6, 12);
+  const pairs = points * (points - 1) / 2;
+
+  return question(
+    `En una red hay ${points} nodos. Si se quiere conectar cada par de nodos una sola vez, ¿cuantas conexiones posibles hay?`,
+    String(pairs),
+    [String(points ** 2), String(points * (points - 1)), String(pairs - points)],
+    `Se trata de combinaciones de ${points} elementos tomados de 2 en 2: ${points}(${points} - 1)/2 = ${pairs}.`
+  );
+}
+
+function engWeightedProbability() {
+  const pA = randomFrom([2, 3, 4]);
+  const pB = randomFrom([5, 6, 8]);
+  const shareA = randomFrom([60, 70, 80]);
+  const shareB = 100 - shareA;
+  const result = (shareA * pA + shareB * pB) / 100;
+
+  return question(
+    `Una linea A produce ${shareA}% de piezas con ${pA}% defectuosas y la linea B produce ${shareB}% con ${pB}% defectuosas. ¿Cual es el porcentaje total de piezas defectuosas?`,
+    `${roundOne(result)}%`,
+    [`${roundOne((pA + pB) / 2)}%`, `${pA + pB}%`, `${roundOne(result + 1.5)}%`],
+    `Se calcula un promedio ponderado: ${shareA}% x ${pA}% + ${shareB}% x ${pB}% = ${roundOne(result)}%.`
+  );
+}
+
+function engExpectedValue() {
+  const gain = rand(8, 20);
+  const loss = rand(2, 8);
+  const favorable = rand(2, 5);
+  const total = rand(6, 10);
+  const expected = (favorable / total) * gain - ((total - favorable) / total) * loss;
+
+  return question(
+    `Un experimento gana ${gain} puntos con probabilidad ${favorable}/${total} y pierde ${loss} puntos en los demas casos. ¿Cual es el valor esperado?`,
+    decimalText(expected),
+    [decimalText(gain - loss), decimalText(expected + 2), decimalText((gain + loss) / 2)],
+    `Valor esperado = (${favorable}/${total})(${gain}) - (${total - favorable}/${total})(${loss}) = ${decimalText(expected)}.`
+  );
+}
+
+function engMedianData() {
+  const values = shuffle([rand(12, 20), rand(21, 28), rand(29, 36), rand(37, 44), rand(45, 52), rand(53, 60)]);
+  const sorted = [...values].sort((a, b) => a - b);
+  const median = (sorted[2] + sorted[3]) / 2;
+
+  return question(
+    `Los tiempos de prueba de seis prototipos fueron ${values.join(", ")} segundos. ¿Cual es la mediana?`,
+    decimalText(median),
+    [String(sorted[2]), String(sorted[3]), decimalText(sorted.reduce((sum, value) => sum + value, 0) / sorted.length)],
+    `Con seis datos se ordenan y se promedian los dos centrales: (${sorted[2]} + ${sorted[3]}) / 2 = ${decimalText(median)}.`
+  );
+}
+
+function engCorrelation() {
+  return question(
+    "En una nube de puntos, al aumentar la temperatura tambien aumenta el consumo electrico. ¿Que tipo de correlacion describe mejor la relacion?",
+    "Correlacion positiva",
+    ["Correlacion negativa", "Correlacion nula", "Relacion inversamente proporcional exacta"],
+    "Si ambas variables tienden a aumentar juntas, la relacion se describe como correlacion positiva."
+  );
+}
+
+function engUniformMotion() {
+  const speed = rand(40, 95);
+  const time = rand(2, 6);
+  const distance = speed * time;
+
+  return question(
+    `Un vehiculo se mueve a velocidad constante de ${speed} km/h durante ${time} h. ¿Que distancia recorre?`,
+    `${distance} km`,
+    [`${speed + time} km`, `${Math.round(speed / time)} km`, `${distance + speed} km`],
+    `En movimiento uniforme, distancia = velocidad x tiempo. Entonces ${speed} x ${time} = ${distance} km.`
+  );
+}
+
+function engOhmLaw() {
+  const current = rand(2, 9);
+  const resistance = rand(4, 18);
+  const voltage = current * resistance;
+
+  return question(
+    `Un circuito tiene resistencia de ${resistance} ohms y corriente de ${current} A. ¿Cual es el voltaje?`,
+    `${voltage} V`,
+    [`${resistance + current} V`, `${Math.round(resistance / current)} V`, `${voltage + current} V`],
+    `Por la ley de Ohm, V = I x R. Entonces V = ${current} x ${resistance} = ${voltage} V.`
+  );
+}
+
+function engDensity() {
+  const volume = rand(4, 12);
+  const density = rand(2, 9);
+  const mass = volume * density;
+
+  return question(
+    `Una pieza tiene masa de ${mass} g y volumen de ${volume} cm3. ¿Cual es su densidad?`,
+    `${density} g/cm3`,
+    [`${mass + volume} g/cm3`, `${Math.round(mass / density)} g/cm3`, `${density + 2} g/cm3`],
+    `La densidad es masa / volumen: ${mass}/${volume} = ${density} g/cm3.`
+  );
+}
+
+function engForce() {
+  const mass = rand(3, 14);
+  const acceleration = rand(2, 8);
+  const force = mass * acceleration;
+
+  return question(
+    `Una masa de ${mass} kg acelera a ${acceleration} m/s2. ¿Que fuerza neta se aplica?`,
+    `${force} N`,
+    [`${mass + acceleration} N`, `${Math.round(force / 2)} N`, `${force + mass} N`],
+    `La segunda ley de Newton es F = m x a. Entonces F = ${mass} x ${acceleration} = ${force} N.`
+  );
+}
+
+function engKineticEnergy() {
+  const mass = randomFrom([2, 4, 6, 8]);
+  const velocity = randomFrom([3, 4, 5, 6]);
+  const energy = 0.5 * mass * velocity ** 2;
+
+  return question(
+    `Un objeto de ${mass} kg se mueve a ${velocity} m/s. ¿Cual es su energia cinetica?`,
+    `${energy} J`,
+    [`${mass * velocity} J`, `${mass * velocity ** 2} J`, `${energy + velocity} J`],
+    `La energia cinetica es Ec = 1/2 mv^2. Entonces Ec = 1/2(${mass})(${velocity})^2 = ${energy} J.`
+  );
+}
+
+function engLogicOrder() {
+  return question(
+    "Tres equipos A, B y C entregan prototipos. A entrega antes que B, C entrega despues que B y D entrega antes que A. ¿Quien entrega primero?",
+    "D",
+    ["A", "B", "C"],
+    "El orden indicado es D antes que A, A antes que B y B antes que C. Por lo tanto, D entrega primero."
+  );
+}
+
+function engTruthConditional() {
+  return question(
+    "Si el sensor falla, entonces se activa la alarma. La alarma no se activo. ¿Que conclusion logica se obtiene?",
+    "El sensor no fallo.",
+    ["El sensor fallo.", "La alarma se activo despues.", "No se puede concluir nada sobre el sensor."],
+    "La forma es: si P entonces Q. Si Q no ocurre, entonces P no pudo haber ocurrido."
+  );
+}
+
+function engGridPattern() {
+  const n = rand(4, 9);
+  const points = n ** 2;
+
+  return question(
+    `Un arreglo cuadrado tiene ${n} puntos por lado. ¿Cuantos puntos hay en total?`,
+    String(points),
+    [String(4 * n), String(n * (n - 1)), String(points + n)],
+    `Un arreglo cuadrado de ${n} por ${n} tiene ${n} x ${n} = ${points} puntos.`
+  );
+}
+
+function engUnitConversion() {
+  const liters = rand(2, 18);
+  const cm3 = liters * 1000;
+
+  return question(
+    `Convierte ${liters} litros a centimetros cubicos.`,
+    `${cm3} cm3`,
+    [`${liters * 100} cm3`, `${liters * 10} cm3`, `${cm3 + 1000} cm3`],
+    `Un litro equivale a 1000 cm3. Entonces ${liters} L = ${liters} x 1000 = ${cm3} cm3.`
+  );
+}
+
+function engScaleDrawing() {
+  const scale = rand(20, 80);
+  const real = rand(3, 12);
+  const drawing = real * 100 / scale;
+
+  return question(
+    `En un plano a escala 1:${scale}, una pieza real mide ${real} m. ¿Cuanto mide en el plano?`,
+    `${decimalText(drawing)} cm`,
+    [`${real * scale} cm`, `${decimalText(real / scale)} cm`, `${decimalText(drawing + 2)} cm`],
+    `La escala 1:${scale} significa que 1 cm en el plano representa ${scale} cm reales. ${real} m son ${real * 100} cm; ${real * 100}/${scale} = ${decimalText(drawing)} cm.`
+  );
+}
+
+function engFlowRate() {
+  const rate = rand(8, 24);
+  const minutes = rand(5, 16);
+  const volume = rate * minutes;
+
+  return question(
+    `Una bomba mueve ${rate} L/min durante ${minutes} minutos. ¿Que volumen transporta?`,
+    `${volume} L`,
+    [`${rate + minutes} L`, `${Math.round(rate / minutes)} L`, `${volume + rate} L`],
+    `Volumen = caudal x tiempo. Entonces ${rate} x ${minutes} = ${volume} L.`
+  );
+}
+
+function engTolerance() {
+  const nominal = rand(20, 80);
+  const tolerance = randomFrom([0.2, 0.5, 1, 1.5]);
+
+  return question(
+    `Una pieza debe medir ${nominal} mm con tolerancia de +/- ${tolerance} mm. ¿Cual es el intervalo aceptable?`,
+    `${nominal - tolerance} mm a ${nominal + tolerance} mm`,
+    [`${nominal} mm a ${nominal + tolerance} mm`, `${nominal - tolerance} mm a ${nominal} mm`, `${nominal - 2 * tolerance} mm a ${nominal + 2 * tolerance} mm`],
+    `La tolerancia se resta y se suma al valor nominal: minimo ${nominal} - ${tolerance} = ${nominal - tolerance}; maximo ${nominal} + ${tolerance} = ${nominal + tolerance}.`
+  );
+}
+
+function engResistorSeries() {
+  const r1 = rand(10, 80);
+  const r2 = rand(10, 80);
+  const r3 = rand(10, 80);
+  const total = r1 + r2 + r3;
+
+  return question(
+    `Tres resistencias de ${r1}, ${r2} y ${r3} ohms estan conectadas en serie. ¿Cual es la resistencia equivalente?`,
+    `${total} ohms`,
+    [`${Math.round(total / 3)} ohms`, `${r1 * r2} ohms`, `${total - r3} ohms`],
+    `En serie, las resistencias se suman: ${r1} + ${r2} + ${r3} = ${total} ohms.`
   );
 }
 
@@ -1633,6 +2231,12 @@ function decimalText(value) {
 function formatSigned(value) {
   if (value < 0) return `- ${Math.abs(value)}`;
   return `+ ${value}`;
+}
+
+function circleTerm(axis, center) {
+  if (center === 0) return `(${axis})`;
+  if (center < 0) return `(${axis} + ${Math.abs(center)})`;
+  return `(${axis} - ${center})`;
 }
 
 function roundOne(value) {
